@@ -1,16 +1,321 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>My Math Simulations</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Partial Derivative Simulator</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    h1 { margin: 0 0 6px 0; font-size: 1.5rem; }
+    p.sub { margin: 0 0 18px 0; color: #94a3b8; font-size: 0.9rem; }
+    .container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      max-width: 1100px;
+      width: 100%;
+      justify-content: center;
+    }
+    canvas {
+      background: #1e293b;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      cursor: grab;
+      max-width: 100%;
+    }
+    canvas:active { cursor: grabbing; }
+    .panel {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 20px;
+      width: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .control-group { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 0.85rem; color: #cbd5e1; display: flex; justify-content: space-between; }
+    select, input[type="range"] { width: 100%; cursor: pointer; }
+    select {
+      padding: 8px;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .readout {
+      background: #0f172a;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+    .x-color { color: #38bdf8; font-weight: bold; }
+    .y-color { color: #f43f5e; font-weight: bold; }
+    .z-color { color: #a3e635; font-weight: bold; }
+  </style>
 </head>
 <body>
-  <h1>Interactive Math Simulations</h1>
 
-  <h2>1. Graphing Quadratics</h2>
-  <iframe src="https://colorado.edu" width="100%" height="600" allowfullscreen></iframe>
+  <h1>3D Partial Derivative Simulator</h1>
+  <p class="sub">Drag the 3D graph to rotate • Adjust sliders to inspect slopes ∂f/∂x and ∂f/∂y</p>
 
-  <h2>2. Unit Circle</h2>
-  <iframe src="https://geogebra.org" width="100%" height="600" allowfullscreen></iframe>
+  <div class="container">
+    <canvas id="canvas" width="680" height="520"></canvas>
 
+    <div class="panel">
+      <div class="control-group">
+        <label for="funcSelect">Surface Function z = f(x, y)</label>
+        <select id="funcSelect">
+          <option value="paraboloid">f(x, y) = 0.25(x² + y²)  [Bowl]</option>
+          <option value="saddle">f(x, y) = 0.25(x² - y²)  [Saddle]</option>
+          <option value="wave">f(x, y) = sin(x) · cos(y)  [Wave]</option>
+          <option value="gaussian">f(x, y) = 2.5 · e^(-(x² + y²)/4)  [Bell]</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Point x₀ <span id="xVal">1.0</span></label>
+        <input type="range" id="xSlider" min="-2.5" max="2.5" step="0.1" value="1.0" />
+      </div>
+
+      <div class="control-group">
+        <label>Point y₀ <span id="yVal">1.0</span></label>
+        <input type="range" id="ySlider" min="-2.5" max="2.5" step="0.1" value="1.0" />
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="showSliceX" checked />
+        <span class="x-color">Show x-slice & ∂f/∂x tangent (y = y₀)</span>
+      </label>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="showSliceY" checked />
+        <span class="y-color">Show y-slice & ∂f/∂y tangent (x = x₀)</span>
+      </label>
+
+      <div class="readout" id="readout"></div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const funcSelect = document.getElementById("funcSelect");
+    const xSlider = document.getElementById("xSlider");
+    const ySlider = document.getElementById("ySlider");
+    const xValText = document.getElementById("xVal");
+    const yValText = document.getElementById("yVal");
+    const showSliceX = document.getElementById("showSliceX");
+    const showSliceY = document.getElementById("showSliceY");
+    const readout = document.getElementById("readout");
+
+    // Camera rotation angles
+    let angleZ = -0.65;
+    let angleX = 0.55;
+    let isDragging = false;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+
+    // Mathematical functions
+    function f(x, y) {
+      const type = funcSelect.value;
+      if (type === "paraboloid") return 0.25 * (x * x + y * y);
+      if (type === "saddle") return 0.25 * (x * x - y * y);
+      if (type === "wave") return Math.sin(x) * Math.cos(y);
+      if (type === "gaussian") return 2.5 * Math.exp(-(x * x + y * y) / 4);
+      return 0;
+    }
+
+    // Numerical partial derivatives
+    function dfdx(x, y) {
+      const h = 0.0001;
+      return (f(x + h, y) - f(x - h, y)) / (2 * h);
+    }
+
+    function dfdy(x, y) {
+      const h = 0.0001;
+      return (f(x, y + h) - f(x, y - h)) / (2 * h);
+    }
+
+    // 3D to 2D isometric-style projection
+    function project(x, y, z) {
+      const scale = 68;
+      // Rotate around Z axis
+      const x1 = x * Math.cos(angleZ) - y * Math.sin(angleZ);
+      const y1 = x * Math.sin(angleZ) + y * Math.cos(angleZ);
+      // Tilt around X axis
+      const y2 = y1 * Math.cos(angleX) - z * Math.sin(angleX);
+
+      return {
+        px: canvas.width / 2 + x1 * scale,
+        py: canvas.height / 2 + y2 * scale + 20
+      };
+    }
+
+    function drawLine3D(p1, p2, color, width = 1.5, dash = []) {
+      const a = project(p1[0], p1[1], p1[2]);
+      const b = project(p2[0], p2[1], p2[2]);
+      ctx.beginPath();
+      ctx.setLineDash(dash);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.moveTo(a.px, a.py);
+      ctx.lineTo(b.px, b.py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const x0 = parseFloat(xSlider.value);
+      const y0 = parseFloat(ySlider.value);
+      const z0 = f(x0, y0);
+      const fx = dfdx(x0, y0);
+      const fy = dfdy(x0, y0);
+
+      xValText.textContent = x0.toFixed(1);
+      yValText.textContent = y0.toFixed(1);
+
+      const range = 3;
+      const step = 0.3;
+
+      // 1. Draw coordinate axes
+      drawLine3D([-range, 0, 0], [range, 0, 0], "#64748b", 1.5);
+      drawLine3D([0, -range, 0], [0, range, 0], "#64748b", 1.5);
+      drawLine3D([0, 0, -2], [0, 0, 2.8], "#64748b", 1.5);
+
+      const xEnd = project(range + 0.3, 0, 0);
+      const yEnd = project(0, range + 0.3, 0);
+      const zEnd = project(0, 0, 3.0);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "14px sans-serif";
+      ctx.fillText("X", xEnd.px, xEnd.py);
+      ctx.fillText("Y", yEnd.px, yEnd.py);
+      ctx.fillText("Z", zEnd.px, zEnd.py);
+
+      // 2. Draw 3D surface wireframe mesh
+      for (let x = -range; x <= range + 0.01; x += step) {
+        for (let y = -range; y < range - 0.01; y += step) {
+          drawLine3D([x, y, f(x, y)], [x, y + step, f(x, y + step)], "rgba(148, 163, 184, 0.25)", 1);
+        }
+      }
+      for (let y = -range; y <= range + 0.01; y += step) {
+        for (let x = -range; x < range - 0.01; x += step) {
+          drawLine3D([x, y, f(x, y)], [x + step, y, f(x + step, y)], "rgba(148, 163, 184, 0.25)", 1);
+        }
+      }
+
+      // 3. Draw X-slice curve (y held constant at y0) & Tangent Line
+      if (showSliceX.checked) {
+        for (let x = -range; x < range - 0.05; x += 0.1) {
+          drawLine3D([x, y0, f(x, y0)], [x + 0.1, y0, f(x + 0.1, y0)], "#0284c7", 2.5);
+        }
+        const tLen = 1.3;
+        drawLine3D(
+          [x0 - tLen, y0, z0 - fx * tLen],
+          [x0 + tLen, y0, z0 + fx * tLen],
+          "#38bdf8",
+          3.5
+        );
+      }
+
+      // 4. Draw Y-slice curve (x held constant at x0) & Tangent Line
+      if (showSliceY.checked) {
+        for (let y = -range; y < range - 0.05; y += 0.1) {
+          drawLine3D([x0, y, f(x0, y)], [x0, y + 0.1, f(x0, y + 0.1)], "#be123c", 2.5);
+        }
+        const tLen = 1.3;
+        drawLine3D(
+          [x0, y0 - tLen, z0 - fy * tLen],
+          [x0, y0 + tLen, z0 + fy * tLen],
+          "#f43f5e",
+          3.5
+        );
+      }
+
+      // 5. Draw vertical drop line to XY plane and highlight point (x0, y0, z0)
+      drawLine3D([x0, y0, 0], [x0, y0, z0], "#a3e635", 1.5, [4, 4]);
+      const pt = project(x0, y0, z0);
+      ctx.beginPath();
+      ctx.arc(pt.px, pt.py, 6, 0, Math.PI * 2);
+      ctx.fillStyle = "#a3e635";
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 6. Update mathematical readout
+      readout.innerHTML = `
+        <div><span class="z-color">Point:</span> (${x0.toFixed(1)}, ${y0.toFixed(1)}, ${z0.toFixed(2)})</div>
+        <div><span class="x-color">∂f/∂x (Slope along X):</span> ${fx.toFixed(3)}</div>
+        <div><span class="y-color">∂f/∂y (Slope along Y):</span> ${fy.toFixed(3)}</div>
+      `;
+    }
+
+    // Mouse & Touch Rotation Events
+    canvas.addEventListener("mousedown", (e) => {
+      isDragging = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    });
+
+    window.addEventListener("mouseup", () => { isDragging = false; });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!isDragging) return;
+      angleZ += (e.clientX - lastMouseX) * 0.01;
+      angleX = Math.max(0.1, Math.min(1.4, angleX + (e.clientY - lastMouseY) * 0.01));
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      draw();
+    });
+
+    // Touch support for mobile phones
+    canvas.addEventListener("touchstart", (e) => {
+      isDragging = true;
+      lastMouseX = e.touches[0].clientX;
+      lastMouseY = e.touches[0].clientY;
+    }, { passive: true });
+
+    window.addEventListener("touchend", () => { isDragging = false; });
+
+    window.addEventListener("touchmove", (e) => {
+      if (!isDragging) return;
+      angleZ += (e.touches[0].clientX - lastMouseX) * 0.01;
+      angleX = Math.max(0.1, Math.min(1.4, angleX + (e.touches[0].clientY - lastMouseY) * 0.01));
+      lastMouseX = e.touches[0].clientX;
+      lastMouseY = e.touches[0].clientY;
+      draw();
+    }, { passive: true });
+
+    // Input listeners
+    [funcSelect, xSlider, ySlider, showSliceX, showSliceY].forEach(el => {
+      el.addEventListener("input", draw);
+    });
+
+    draw();
+  </script>
 </body>
 </html>
