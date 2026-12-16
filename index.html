@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>3D Partial Derivative Simulator</title>
-  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
-  <style>    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; }
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; }
     .container { max-width: 800px; margin: auto; }
     h2 { margin-top: 0; font-size: 1.3rem; color: #38bdf8; }
     .controls { background: #1e293b; padding: 14px; border-radius: 10px; margin-bottom: 14px; display: grid; gap: 10px; }
@@ -13,7 +13,9 @@
     input[type="range"] { width: 100%; accent-color: #38bdf8; }
     .stats { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; background: #0f172a; padding: 10px; border-radius: 8px; }
     .stat-box { flex: 1; min-width: 120px; }
-    #plot { width: 100%; height: 420px; border-radius: 10px; overflow: hidden; }
+    canvas { width: 100%; height: 420px; background: #1e293b; border-radius: 10px; display: block; cursor: grab; }
+    .legend { display: flex; gap: 16px; font-size: 0.85rem; margin-top: 8px; color: #cbd5e1; justify-content: center; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
   </style>
 </head>
 <body>
@@ -28,50 +30,100 @@
         <label><span>y coordinate:</span> <strong id="yVal">0.5</strong></label>
         <input type="range" id="ySlider" min="-3" max="3" step="0.1" value="0.5" />
       </div>
+      <div>
+        <label><span>Rotate 3D View:</span> <strong id="rotVal">45°</strong></label>
+        <input type="range" id="rotSlider" min="0" max="360" step="1" value="45" />
+      </div>
       <div class="stats">
-        <div class="stat-box"><strong>f(x, y):</strong> <span id="zOut">0.42</span></div>
-        <div class="stat-box"><strong>∂f/∂x:</strong> <span id="dxOut">0.77</span></div>
-        <div class="stat-box"><strong>∂f/∂y:</strong> <span id="dyOut">-0.23</span></div>
+        <div class="stat-box"><strong>f(x, y):</strong> <span id="zOut">0.420</span></div>
+        <div class="stat-box"><strong>∂f/∂x:</strong> <span id="dxOut">0.770</span></div>
+        <div class="stat-box"><strong>∂f/∂y:</strong> <span id="dyOut">-0.230</span></div>
       </div>
     </div>
-    <div id="plot"></div>
+    <canvas id="canvas" width="800" height="450"></canvas>
+    <div class="legend">
+      <span><i class="dot" style="background:#f43f5e"></i>Point (x, y, z)</span>
+      <span><i class="dot" style="background:#38bdf8"></i>Tangent ∂f/∂x</span>
+      <span><i class="dot" style="background:#facc15"></i>Tangent ∂f/∂y</span>
+    </div>
   </div>
 
   <script>
-    const range = [];
-    for (let i = -3; i <= 3.01; i += 0.25) range.push(Number(i.toFixed(2)));
-    const zSurface = range.map(y => range.map(x => Math.sin(x) * Math.cos(y)));
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
 
-    function updatePlot() {
+    function project(x, y, z, angle) {
+      const rad = angle * Math.PI / 180;
+      const rx = x * Math.cos(rad) - y * Math.sin(rad);
+      const ry = x * Math.sin(rad) + y * Math.cos(rad);
+      const scale = 65;
+      return {
+        px: canvas.width / 2 + rx * scale,
+        py: canvas.height / 2 + ry * scale * 0.45 - z * scale * 1.1
+      };
+    }
+
+    function draw() {
       const x0 = parseFloat(document.getElementById('xSlider').value);
       const y0 = parseFloat(document.getElementById('ySlider').value);
+      const angle = parseFloat(document.getElementById('rotSlider').value);
+
       const z0 = Math.sin(x0) * Math.cos(y0);
       const dfdx = Math.cos(x0) * Math.cos(y0);
       const dfdy = -Math.sin(x0) * Math.sin(y0);
 
       document.getElementById('xVal').textContent = x0.toFixed(1);
       document.getElementById('yVal').textContent = y0.toFixed(1);
+      document.getElementById('rotVal').textContent = angle + '°';
       document.getElementById('zOut').textContent = z0.toFixed(3);
       document.getElementById('dxOut').textContent = dfdx.toFixed(3);
       document.getElementById('dyOut').textContent = dfdy.toFixed(3);
 
-      const line = [-1.2, 1.2];
-      const traceSurface = { x: range, y: range, z: zSurface, type: 'surface', colorscale: 'Viridis', showscale: false, opacity: 0.85 };
-      const tracePoint = { x: [x0], y: [y0], z: [z0], mode: 'markers', type: 'scatter3d', marker: { size: 6, color: '#f43f5e' }, name: 'Point' };
-      const traceTx = { x: line.map(d => x0 + d), y: [y0, y0], z: line.map(d => z0 + dfdx * d), mode: 'lines', type: 'scatter3d', line: { color: '#38bdf8', width: 6 }, name: '∂f/∂x' };
-      const traceTy = { x: [x0, x0], y: line.map(d => y0 + d), z: line.map(d => z0 + dfdy * d), mode: 'lines', type: 'scatter3d', line: { color: '#facc15', width: 6 }, name: '∂f/∂y' };
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      Plotly.react('plot', [traceSurface, tracePoint, traceTx, traceTy], {
-        margin: { l: 0, r: 0, b: 0, t: 0 },
-        paper_bgcolor: '#1e293b',
-        scene: { xaxis: { title: 'x' }, yaxis: { title: 'y' }, zaxis: { title: 'f(x,y)', range: [-1.5, 1.5] } },
-        showlegend: false
-      });
+      // Draw 3D wireframe mesh
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 1;
+      for (let i = -3; i <= 3; i += 0.4) {
+        ctx.beginPath();
+        for (let j = -3; j <= 3.01; j += 0.2) {
+          const p = project(i, j, Math.sin(i) * Math.cos(j), angle);
+          if (j === -3) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py);
+        }
+        ctx.stroke();
+
+        ctx.beginPath();
+        for (let j = -3; j <= 3.01; j += 0.2) {
+          const p = project(j, i, Math.sin(j) * Math.cos(i), angle);
+          if (j === -3) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py);
+        }
+        ctx.stroke();
+      }
+
+      // Draw partial derivative tangent lines
+      const d = 1.2;
+      const p1x = project(x0 - d, y0, z0 - dfdx * d, angle);
+      const p2x = project(x0 + d, y0, z0 + dfdx * d, angle);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(p1x.px, p1x.py); ctx.lineTo(p2x.px, p2x.py); ctx.stroke();
+
+      const p1y = project(x0, y0 - d, z0 - dfdy * d, angle);
+      const p2y = project(x0, y0 + d, z0 + dfdy * d, angle);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(p1y.px, p1y.py); ctx.lineTo(p2y.px, p2y.py); ctx.stroke();
+
+      // Draw active point (x0, y0, z0)
+      const pt = project(x0, y0, z0, angle);
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath(); ctx.arc(pt.px, pt.py, 7, 0, Math.PI * 2); ctx.fill();
     }
 
-    document.getElementById('xSlider').addEventListener('input', updatePlot);
-    document.getElementById('ySlider').addEventListener('input', updatePlot);
-    updatePlot();
+    ['xSlider', 'ySlider', 'rotSlider'].forEach(id => {
+      document.getElementById(id).addEventListener('input', draw);
+    });
+    draw();
   </script>
 </body>
 </html>
