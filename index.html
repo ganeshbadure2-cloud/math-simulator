@@ -1,16 +1,159 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>My Math Simulations</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multivariable Calculus Simulations</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      margin: 0;
+      padding: 1.5rem 1rem;
+    }
+    .container {
+      max-width: 1050px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 1.25rem;
+    }
+    h1 {
+      margin: 0 0 0.35rem 0;
+      font-size: 1.75rem;
+      color: #0f172a;
+    }
+    .subtitle {
+      margin: 0;
+      color: #475569;
+      font-size: 0.98rem;
+    }
+    .tabs {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .tab-btn {
+      padding: 0.65rem 1.1rem;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.92rem;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover {
+      background: #e2e8f0;
+    }
+    .tab-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 1.25rem;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    }
+    .sim-header {
+      margin-bottom: 0.85rem;
+    }
+    .sim-title {
+      margin: 0 0 0.25rem 0;
+      font-size: 1.25rem;
+    }
+    .sim-desc {
+      margin: 0;
+      color: #475569;
+      font-size: 0.92rem;
+    }
+    iframe {
+      width: 100%;
+      height: 580px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      display: block;
+      background: #ffffff;
+    }
+  </style>
 </head>
 <body>
-  <h1>Interactive Math Simulations</h1>
 
-  <h2>1. Graphing Quadratics</h2>
-  <iframe src="https://colorado.edu" width="100%" height="600" allowfullscreen></iframe>
+  <div class="container">
+    <header>
+      <h1>Multivariable Calculus Interactive Lab</h1>
+      <p class="subtitle">Select a simulation tab below to explore 3D surfaces, partial derivatives, and Jacobians.</p>
+    </header>
 
-  <h2>2. Unit Circle</h2>
-  <iframe src="https://geogebra.org" width="100%" height="600" allowfullscreen></iframe>
-<iframe scrolling="no" title="Cartesian-Polar Jacobian" src="https://www.geogebra.org/material/iframe/id/nxw79pg7/width/1744/height/909/border/888888/sfsb/true/smb/false/stb/false/stbh/false/ai/false/asb/false/sri/false/rc/false/ld/false/sdz/false/ctl/false" width="1744px" height="909px" style="border:0px;"> </iframe>
+    <!-- Navigation Tabs -->
+    <div class="tabs" id="tab-buttons"></div>
+
+    <!-- Simulation Display Card -->
+    <div class="card">
+      <div class="sim-header">
+        <h2 class="sim-title" id="sim-heading"></h2>
+        <p class="sim-desc" id="sim-desc"></p>
+      </div>
+      <iframe id="sim-frame" allowfullscreen></iframe>
+    </div>
+  </div>
+
+  <script>
+    const simulations = [
+      {
+        name: "1. Partial Derivatives & Tangent Plane",
+        desc: "Drag the point on the 3D surface and toggle the x-slice, y-slice, and tangent plane.",
+        url: "https://geogebra.org"
+      },
+      {
+        name: "2. Jacobian Area Scaling (uv → xy)",
+        desc: "Shrink the blue square in the uv-plane to see how the Jacobian determinant measures area distortion in the xy-plane.",
+        url: "https://geogebra.org"
+      },
+      {
+        name: "3. Custom Jacobian Transformation",
+        desc: "Enter custom x(u,v) and y(u,v) equations and adjust sliders to see how grids warp under coordinate changes.",
+        url: "https://geogebra.org"
+      },
+      {
+        name: "4. Directional Derivative & Gradient",
+        desc: "Rotate the direction angle θ to compare directional slope against the steepest-ascent gradient vector.",
+        url: "https://geogebra.org"
+      },
+      {
+        name: "5. 2×2 Determinant & Linear Area",
+        desc: "Move basis vectors to visualize how a 2×2 Jacobian matrix transforms a unit square into a parallelogram.",
+        url: "https://geogebra.org"
+      }
+    ];
+
+    const tabContainer = document.getElementById("tab-buttons");
+    const heading = document.getElementById("sim-heading");
+    const desc = document.getElementById("sim-desc");
+    const frame = document.getElementById("sim-frame");
+
+    simulations.forEach((sim, index) => {
+      const btn = document.createElement("button");
+      btn.className = "tab-btn";
+      btn.textContent = sim.name;
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        heading.textContent = sim.name;
+        desc.textContent = sim.desc;
+        frame.src = sim.url;
+      };
+      tabContainer.appendChild(btn);
+      if (index === 0) btn.click();
+    });
+  </script>
+
 </body>
 </html>
