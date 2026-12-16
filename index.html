@@ -3,157 +3,245 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Multivariable Calculus Simulations</title>
+  <title>Interactive Multivariable Calculus Lab</title>
   <style>
     * { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #f1f5f9;
-      color: #0f172a;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
       margin: 0;
       padding: 1.5rem 1rem;
     }
-    .container {
-      max-width: 1050px;
-      margin: 0 auto;
-    }
-    header {
-      margin-bottom: 1.25rem;
-    }
-    h1 {
-      margin: 0 0 0.35rem 0;
-      font-size: 1.75rem;
-      color: #0f172a;
-    }
-    .subtitle {
-      margin: 0;
-      color: #475569;
-      font-size: 0.98rem;
-    }
-    .tabs {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      margin-bottom: 1rem;
-    }
+    .container { max-width: 1080px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem 0; font-size: 1.7rem; color: #38bdf8; }
+    .subtitle { margin: 0 0 1.25rem 0; color: #94a3b8; font-size: 0.95rem; }
+    .tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
     .tab-btn {
       padding: 0.65rem 1.1rem;
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: #1e293b;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #cbd5e1;
       border-radius: 8px;
       cursor: pointer;
       font-weight: 600;
-      font-size: 0.92rem;
-      transition: all 0.15s ease;
     }
-    .tab-btn:hover {
-      background: #e2e8f0;
+    .tab-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .panel { display: none; background: #1e293b; border-radius: 12px; padding: 1.2rem; border: 1px solid #334155; }
+    .panel.active { display: block; }
+    .grid { display: grid; grid-template-columns: 300px 1fr; gap: 1.2rem; align-items: start; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+    .controls {
+      background: #0f172a;
+      padding: 1rem;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
     }
-    .tab-btn.active {
-      background: #2563eb;
-      color: #ffffff;
-      border-color: #2563eb;
-      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
-    }
-    .card {
-      background: #ffffff;
-      border-radius: 12px;
-      padding: 1.25rem;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-    }
-    .sim-header {
-      margin-bottom: 0.85rem;
-    }
-    .sim-title {
-      margin: 0 0 0.25rem 0;
-      font-size: 1.25rem;
-    }
-    .sim-desc {
-      margin: 0;
-      color: #475569;
-      font-size: 0.92rem;
-    }
-    iframe {
-      width: 100%;
-      height: 580px;
-      border: 1px solid #e2e8f0;
+    label { font-size: 0.85rem; color: #cbd5e1; font-weight: 600; display: flex; justify-content: space-between; }
+    select, input[type="range"] { width: 100%; accent-color: #38bdf8; }
+    select { padding: 0.45rem; background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; }
+    .chk { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; cursor: pointer; }
+    .readout {
+      background: #1e293b;
+      padding: 0.75rem;
       border-radius: 8px;
+      font-family: monospace;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      border-left: 3px solid #38bdf8;
+    }
+    canvas {
+      width: 100%;
+      height: 500px;
+      background: #0f172a;
+      border-radius: 10px;
+      border: 1px solid #334155;
       display: block;
-      background: #ffffff;
     }
   </style>
 </head>
 <body>
+<div class="container">
+  <h1>Interactive Multivariable Calculus Lab</h1>
+  <p class="subtitle">100% self-contained simulations — drag the 3D surface to rotate, move sliders, or click to explore.</p>
 
-  <div class="container">
-    <header>
-      <h1>Multivariable Calculus Interactive Lab</h1>
-      <p class="subtitle">Select a simulation tab below to explore 3D surfaces, partial derivatives, and Jacobians.</p>
-    </header>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab(0, this)">1. 3D Partial Derivatives</button>
+    <button class="tab-btn" onclick="showTab(1, this)">2. Jacobian (uv → xy)</button>
+    <button class="tab-btn" onclick="showTab(2, this)">3. Gradient &amp; Directional</button>
+  </div>
 
-    <!-- Navigation Tabs -->
-    <div class="tabs" id="tab-buttons"></div>
-
-    <!-- Simulation Display Card -->
-    <div class="card">
-      <div class="sim-header">
-        <h2 class="sim-title" id="sim-heading"></h2>
-        <p class="sim-desc" id="sim-desc"></p>
+  <!-- TAB 1: 3D PARTIAL DERIVATIVES -->
+  <div class="panel active" id="p0">
+    <div class="grid">
+      <div class="controls">
+        <div>
+          <label>Surface z = f(x, y)</label>
+          <select id="pd-fn" onchange="draw3D()">
+            <option value="peak">z = 3 - 0.4(x² + y²) [Peak]</option>
+            <option value="saddle">z = 0.4(x² - y²) [Saddle]</option>
+            <option value="wave">z = 1.5 sin(x) cos(y) [Wave]</option>
+          </select>
+        </div>
+        <div>
+          <label>x₀ position: <span id="vx">1.0</span></label>
+          <input type="range" id="sx" min="-2" max="2" step="0.1" value="1.0" oninput="draw3D()">
+        </div>
+        <div>
+          <label>y₀ position: <span id="vy">1.0</span></label>
+          <input type="range" id="sy" min="-2" max="2" step="0.1" value="1.0" oninput="draw3D()">
+        </div>
+        <label class="chk"><input type="checkbox" id="cfx" checked onchange="draw3D()"> ∂z/∂x slice &amp; tangent (Red)</label>
+        <label class="chk"><input type="checkbox" id="cfy" checked onchange="draw3D()"> ∂z/∂y slice &amp; tangent (Green)</label>
+        <label class="chk"><input type="checkbox" id="cpl" checked onchange="draw3D()"> Tangent Plane (Blue)</label>
+        <div class="readout" id="r-pd"></div>
       </div>
-      <iframe id="sim-frame" allowfullscreen></iframe>
+      <canvas id="c3d" width="700" height="500" style="cursor:grab;"></canvas>
     </div>
   </div>
 
-  <script>
-    const simulations = [
-      {
-        name: "1. Partial Derivatives & Tangent Plane",
-        desc: "Drag the point on the 3D surface and toggle the x-slice, y-slice, and tangent plane.",
-        url: "https://geogebra.org"
-      },
-      {
-        name: "2. Jacobian Area Scaling (uv → xy)",
-        desc: "Shrink the blue square in the uv-plane to see how the Jacobian determinant measures area distortion in the xy-plane.",
-        url: "https://geogebra.org"
-      },
-      {
-        name: "3. Custom Jacobian Transformation",
-        desc: "Enter custom x(u,v) and y(u,v) equations and adjust sliders to see how grids warp under coordinate changes.",
-        url: "https://geogebra.org"
-      },
-      {
-        name: "4. Directional Derivative & Gradient",
-        desc: "Rotate the direction angle θ to compare directional slope against the steepest-ascent gradient vector.",
-        url: "https://geogebra.org"
-      },
-      {
-        name: "5. 2×2 Determinant & Linear Area",
-        desc: "Move basis vectors to visualize how a 2×2 Jacobian matrix transforms a unit square into a parallelogram.",
-        url: "https://geogebra.org"
-      }
-    ];
+  <!-- TAB 2: JACOBIAN -->
+  <div class="panel" id="p1">
+    <div class="grid">
+      <div class="controls">
+        <div>
+          <label>Transformation (u, v) → (x, y)</label>
+          <select id="j-fn" onchange="drawJac()">
+            <option value="polar">Polar: x = u cos(v), y = u sin(v)</option>
+            <option value="quad">Parabolic: x = 0.4(u²-v²), y = 0.8uv</option>
+            <option value="shear">Linear: x = 1.3u+0.5v, y = 0.3u+1.1v</option>
+          </select>
+        </div>
+        <div>
+          <label>u₀: <span id="vu">1.5</span></label>
+          <input type="range" id="su" min="0.4" max="2.4" step="0.1" value="1.5" oninput="drawJac()">
+        </div>
+        <div>
+          <label>v₀: <span id="vv">0.8</span></label>
+          <input type="range" id="sv" min="0.2" max="2.4" step="0.1" value="0.8" oninput="drawJac()">
+        </div>
+        <div>
+          <label>Box size Δu, Δv: <span id="vd">0.4</span></label>
+          <input type="range" id="sd" min="0.1" max="0.8" step="0.05" value="0.4" oninput="drawJac()">
+        </div>
+        <div class="readout" id="r-jac"></div>
+      </div>
+      <canvas id="cjac" width="700" height="500"></canvas>
+    </div>
+  </div>
 
-    const tabContainer = document.getElementById("tab-buttons");
-    const heading = document.getElementById("sim-heading");
-    const desc = document.getElementById("sim-desc");
-    const frame = document.getElementById("sim-frame");
+  <!-- TAB 3: GRADIENT -->
+  <div class="panel" id="p2">
+    <div class="grid">
+      <div class="controls">
+        <p style="margin:0;font-size:0.85rem;color:#94a3b8;">Click anywhere on the contour map to move point P.</p>
+        <div>
+          <label>Direction Angle θ: <span id="vang">45°</span></label>
+          <input type="range" id="sang" min="0" max="360" step="5" value="45" oninput="drawGrad()">
+        </div>
+        <div class="readout" id="r-grad"></div>
+      </div>
+      <canvas id="cgrad" width="700" height="500" style="cursor:crosshair;"></canvas>
+    </div>
+  </div>
+</div>
 
-    simulations.forEach((sim, index) => {
-      const btn = document.createElement("button");
-      btn.className = "tab-btn";
-      btn.textContent = sim.name;
-      btn.onclick = () => {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        heading.textContent = sim.name;
-        desc.textContent = sim.desc;
-        frame.src = sim.url;
-      };
-      tabContainer.appendChild(btn);
-      if (index === 0) btn.click();
+<script>
+  function showTab(i, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('p' + i).classList.add('active');
+    if (i === 0) draw3D();
+    if (i === 1) drawJac();
+    if (i === 2) drawGrad();
+  }
+
+  // --- 1. NATIVE 3D PARTIAL DERIVATIVES ---
+  let rotZ = 0.65, rotX = 0.55, dragging = false, lx = 0, ly = 0;
+  const c3d = document.getElementById('c3d');
+  c3d.onmousedown = e => { dragging = true; lx = e.clientX; ly = e.clientY; };
+  window.onmouseup = () => dragging = false;
+  window.onmousemove = e => {
+    if (!dragging) return;
+    rotZ += (e.clientX - lx) * 0.01;
+    rotX = Math.max(0.1, Math.min(1.4, rotX + (e.clientY - ly) * 0.01));
+    lx = e.clientX; ly = e.clientY;
+    draw3D();
+  };
+
+  function f3d(t, x, y) {
+    if (t === 'peak') return 2.5 - 0.35 * (x * x + y * y);
+    if (t === 'saddle') return 0.35 * (x * x - y * y);
+    return 1.4 * Math.sin(x) * Math.cos(y);
+  }
+  function df3d(t, x, y) {
+    if (t === 'peak') return { fx: -0.7 * x, fy: -0.7 * y };
+    if (t === 'saddle') return { fx: 0.7 * x, fy: -0.7 * y };
+    return { fx: 1.4 * Math.cos(x) * Math.cos(y), fy: -1.4 * Math.sin(x) * Math.sin(y) };
+  }
+  function proj(x, y, z) {
+    const x1 = x * Math.cos(rotZ) - y * Math.sin(rotZ);
+    const y1 = x * Math.sin(rotZ) + y * Math.cos(rotZ);
+    const y2 = y1 * Math.cos(rotX) - z * Math.sin(rotX);
+    return { px: 350 + x1 * 85, py: 270 + y2 * 85 };
+  }
+  function draw3D() {
+    const ctx = c3d.getContext('2d');
+    const t = document.getElementById('pd-fn').value;
+    const x0 = +document.getElementById('sx').value;
+    const y0 = +document.getElementById('sy').value;
+    document.getElementById('vx').textContent = x0.toFixed(1);
+    document.getElementById('vy').textContent = y0.toFixed(1);
+
+    const z0 = f3d(t, x0, y0);
+    const { fx, fy } = df3d(t, x0, y0);
+    document.getElementById('r-pd').innerHTML =
+      `P = (${x0.toFixed(1)}, ${y0.toFixed(1)}, ${z0.toFixed(2)})<br>` +
+      `<span style="color:#f87171;">∂z/∂x = ${fx.toFixed(3)}</span><br>` +
+      `<span style="color:#4ade80;">∂z/∂y = ${fy.toFixed(3)}</span><br>` +
+      `Drag mouse on graph to rotate 3D view`;
+
+    ctx.clearRect(0, 0, 700, 500);
+    // Axes
+    const o = proj(0, 0, 0), ax = proj(2.8, 0, 0), ay = proj(0, 2.8, 0), az = proj(0, 0, 3);
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.5;
+    [[ax, 'X'], [ay, 'Y'], [az, 'Z']].forEach(([p, l]) => {
+      ctx.beginPath(); ctx.moveTo(o.px, o.py); ctx.lineTo(p.px, p.py); ctx.stroke();
+      ctx.fillStyle = '#94a3b8'; ctx.fillText(l, p.px + 5, p.py);
     });
-  </script>
 
-</body>
-</html>
+    // Surface Wireframe
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)'; ctx.lineWidth = 1;
+    for (let i = -2.4; i <= 2.41; i += 0.3) {
+      ctx.beginPath();
+      for (let j = -2.4; j <= 2.41; j += 0.2) {
+        const p = proj(i, j, f3d(t, i, j));
+        j === -2.4 ? ctx.moveTo(p.px, p.py) : ctx.lineTo(p.px, p.py);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      for (let j = -2.4; j <= 2.41; j += 0.2) {
+        const p = proj(j, i, f3d(t, j, i));
+        j === -2.4 ? ctx.moveTo(p.px, p.py) : ctx.lineTo(p.px, p.py);
+      }
+      ctx.stroke();
+    }
+
+    // Tangent Plane
+    if (document.getElementById('cpl').checked) {
+      const d = 1.1;
+      const pts = [
+        proj(x0 - d, y0 - d, z0 - fx * d - fy * d),
+        proj(x0 + d, y0 - d, z0 + fx * d - fy * d),
+        proj(x0 + d, y0 + d, z0 + fx * d + fy * d),
+        proj(x0 - d, y0 + d, z0 - fx * d + fy * d)
+      ];
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.px, p.py) : ctx.lineTo(p.px, p.py));
+      ctx.closePath(); ctx.fill(); ctx.stroke();
